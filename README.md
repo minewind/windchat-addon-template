@@ -1,100 +1,114 @@
 # windchat-addon-template
 
-A batteries-included starter template for building WindChat addons.
+A starter project for [WindChat](https://github.com/minewind/windchat) addons, for Minecraft 26.3 (Fabric) and WindChat 2.0.
 
 ## What you get
 
-- A working `WindChatAddon` implementation with a registered tab, a ClothConfig settings category, and a client command.
-- A placeholder feature class showing how to listen to chat events and post to your tab.
-- A JSON-backed config class.
-- Full Gradle build setup targeting Fabric 1.21.1.
+- An addon that registers its own chat tab, a page in WindChat's settings menu and a client command
+- A feature class that watches chat, copies matching lines to the tab, plays a sound and highlights the keyword
+- A JSON config that the settings page edits directly
+- A Gradle build for Minecraft 26.3 and Java 25, with the WindChat jar in `libs/`
 
 ## Quick start
 
-### 1. Clone and rename
+### 1. Get the template
 
-```bash
-git clone https://github.com/your-org/windchat-addon-template.git my-addon
-cd my-addon
+Click **Use this template** on GitHub, or clone it:
+
+```
+git clone https://github.com/minewind/windchat-addon-template my-addon
 ```
 
-Do a project-wide find-and-replace:
+### 2. Rename it
+
+Find and replace across the project:
 
 | Find | Replace with |
-|------|-------------|
-| `com.example.myaddon` | your package, e.g. `com.yourname.myaddon` |
-| `myaddon` | your mod ID, e.g. `coolfeatures` |
-| `MyAddon` | your addon class name, e.g. `CoolFeaturesAddon` |
-| `your addon` | display name shown in the tab bar / settings |
+| --- | --- |
+| `com.example.myaddon` | your package, like `com.yourname.coolfeature` |
+| `myaddon` | your mod ID, like `coolfeature` |
+| `MyAddon` | your class name, like `CoolFeature` |
+| `My Addon`, `My WindChat Addon` | the name players see |
 
-### 2. Point at WindChat
+Then move the files in `src/main/java/com/example/myaddon` to match your new package.
 
-In `gradle.properties`, set `windchat_jar_dir` to the directory containing the WindChat jar, **or** copy the WindChat jar into `libs/` and update `build.gradle` accordingly.
+### 3. Build and test
 
-```properties
-windchat_jar_dir=../windchat/build/libs
+```
+./gradlew build        # the jar ends up in build/libs
+./gradlew runClient    # starts Minecraft with WindChat and your addon loaded
 ```
 
-### 3. Build
+You need Java 25. To play with it, put your jar in `mods` next to WindChat and Fabric API.
 
-```bash
-./gradlew build
-```
+### Updating WindChat
 
-Drop the output jar from `build/libs/` into your Minecraft `mods/` folder alongside `windchat-*.jar`.
+Replace the jar in `libs/` with the new WindChat jar. Any `windchat-*.jar` there is picked up.
 
----
+## Project layout
+
+| File | What it does |
+| --- | --- |
+| `MyAddon.java` | Entry point. Loads the config, adds the tab, settings page, chat listeners and command |
+| `features/MyFeature.java` | The addon's work: reads chat and acts on it |
+| `gui/MySettingsPage.java` | The page in WindChat's settings menu |
+| `config/MyAddonConfig.java` | Settings saved in `config/myaddon.json` |
+| `command/MyAddonCommand.java` | `/myaddon`, `/myaddon test` and `/myaddon reload` |
 
 ## How WindChat addons work
 
-WindChat scans the `"windchat"` Fabric entrypoint at startup and calls `onInitialize()` on every registered `WindChatAddon`. Your addon:
+WindChat finds addons through the `windchat` entrypoint in `fabric.mod.json` and calls `onInitialize()` once at game start, after its own setup:
 
-1. **Registers itself** in `fabric.mod.json` under the `"windchat"` entrypoint key.
-2. **Implements** `WindChatAddon` — specifically `onInitialize()`, `getAddonId()`, and optionally `buildConfigCategory()` and `getAddonTabs()`.
-3. **Uses `WindChatAPI`** (via `WindChatAddonRegistry.getInstance().getAPI()`) at runtime to post messages and play sounds.
-
-### Posting to your tab
-
-```java
-WindChatAPI api = WindChatAddonRegistry.getInstance().getAPI();
-api.postToAddonTab("myaddon_tab", Text.literal("Hello from your addon!"));
-```
-
-### Playing the notification ping
-
-```java
-api.playNotificationPing();
-```
-
-### Adding a ClothConfig category
-
-Return your category from `buildConfigCategory(ConfigBuilder builder)`:
-
-```java
-@Override
-public Optional<ConfigCategory> buildConfigCategory(ConfigBuilder builder) {
-    ConfigCategory cat = builder.getOrCreateCategory(Text.literal("your addon"));
-    // ... add entries ...
-    return Optional.of(cat);
+```json
+"entrypoints": {
+  "windchat": ["com.example.myaddon.MyAddon"]
 }
 ```
 
----
+Everything else goes through `com.windfire.windchat.api.WindChat`.
 
-## File overview
+### A tab of your own
 
+```java
+AddonTab tab = WindChat.addTab("myaddon", "My Addon", 0x55FFFF);
+tab.post("A line in the tab");
+tab.alert("A line and a ping");
+tab.open();
 ```
-src/main/java/com/example/myaddon/
-  MyAddon.java              ← WindChatAddon entrypoint (start here)
-  config/
-    MyAddonConfig.java      ← JSON-backed config
-  features/
-    MyFeature.java          ← Example feature listening to chat
-  gui/
-    MyAddonConfigCategory.java  ← ClothConfig category builder
-  command/
-    MyAddonCommand.java     ← /myaddon command
 
-src/main/resources/
-  fabric.mod.json           ← Registers the "windchat" entrypoint
+Lines posted to the tab give it an unread badge.
+
+### Reading chat
+
+```java
+// every line the game receives, even ones WindChat hides
+WindChat.onChat((text, plain) -> { ... });
+
+// each line just before it shows, and you can change it
+WindChat.onMessage(message -> {
+    message.restyleMatches(pattern, style -> style.withColor(0xFF5555));
+    message.markMention();              // also show it in Mentions
+    message.playSound(mySound);         // instead of WindChat's ping
+    message.hide();                     // or drop it
+});
 ```
+
+`plain` is the line as plain text, with no formatting codes and no timestamp.
+
+### Settings page
+
+```java
+WindChat.addSettingsPage("My Addon")
+        .section("General")
+        .toggle("Enabled", "Turn it on or off.", () -> cfg.enabled, v -> cfg.enabled = v)
+        .sound("Sound", "", () -> cfg.sound)
+        .color("Color", "", () -> cfg.color, v -> cfg.color = v, 0x55FFFF);
+```
+
+Rows: `section`, `foldingSection`, `toggle`, `slider`, `choice`, `text`, `wideText`, `list`, `button`, `info`, `sound` and `color`. Changes apply right away, and `onSettingsSaved()` runs when the menu closes, so that's where you save your config.
+
+The full API reference is in [ADDONS.md](https://github.com/minewind/windchat/blob/main/ADDONS.md). WindChat Notify and Windfire in the WindChat repo are complete addons to learn from.
+
+## License
+
+Apache 2.0. Your own addon can use any license you like.

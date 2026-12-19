@@ -3,21 +3,18 @@
   "id": "myaddon",
   "version": "${version}",
   "name": "My WindChat Addon",
-  "description": "A template WindChat addon — replace this description.",
+  "description": "A WindChat addon. Replace this description.",
   "authors": ["your-name"],
   "license": "MIT",
   "environment": "client",
   "entrypoints": {
-    "windchat": [
-      "com.example.myaddon.MyAddon"
-    ]
+    "windchat": ["com.example.myaddon.MyAddon"]
   },
   "depends": {
-    "fabricloader": ">=0.15.0",
-    "fabric": "*",
-    "minecraft": ">=1.21",
-    "java": ">=21",
-    "windchat": "*",
-    "cloth-config": ">=15.0.0"
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*",
+    "windchat": ">=2.0.0-rc.1"
   }
 }
